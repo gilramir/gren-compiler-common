@@ -562,6 +562,49 @@ tests =
                                     (AST.Var { name = "c", varType = AST.LowVar })
                             }
                         )
+            , test "a minus tight on both sides is subtraction, as gren make has it (geng-lang review-2026-11-21 T4)" <| \_ ->
+                Run.run PE.parser Context.empty "a-b"
+                    |> expectExpression
+                        (AST.Binops
+                            { left =
+                                SourcePosition.at
+                                    { row = 1, col = 1 }
+                                    { row = 1, col = 2 }
+                                    (AST.Var { name = "a", varType = AST.LowVar })
+                            , operator =
+                                SourcePosition.at
+                                    { row = 1, col = 2 }
+                                    { row = 1, col = 3 }
+                                    "-"
+                            , right =
+                                SourcePosition.at
+                                    { row = 1, col = 3 }
+                                    { row = 1, col = 4 }
+                                    (AST.Var { name = "b", varType = AST.LowVar })
+                            }
+                        )
+            , test "a minus spaced before and tight after is a negated argument" <| \_ ->
+                Run.run PE.parser Context.empty "a -b"
+                    |> expectExpression
+                        (AST.Call
+                            { fn =
+                                SourcePosition.at
+                                    { row = 1, col = 1 }
+                                    { row = 1, col = 2 }
+                                    (AST.Var { name = "a", varType = AST.LowVar })
+                            , args =
+                                [ SourcePosition.at
+                                    { row = 1, col = 3 }
+                                    { row = 1, col = 5 }
+                                    (AST.Negate <|
+                                        SourcePosition.at
+                                            { row = 1, col = 4 }
+                                            { row = 1, col = 5 }
+                                            (AST.Var { name = "b", varType = AST.LowVar })
+                                    )
+                                ]
+                            }
+                        )
             , test "operators (with negated var)" <| \_ ->
                 Run.run PE.parser Context.empty "func a + -b - c"
                     |> expectExpression

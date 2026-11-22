@@ -197,10 +197,20 @@ argOrOperatorLoop state =
                         Parser.getPosition
                             |> Parser.andThen
                                 (\pos ->
+                                    let
+                                        before =
+                                            Array.last state.currentArgs |> Maybe.withDefault state.currentTerm
+
+                                        -- `a-1` and `(a)-1`, a `-` tight against what is before
+                                        -- it, are subtraction, as `gren make` has them; only
+                                        -- `a -1` is a call (geng-lang review-2026-11-21 T4)
+                                        spaced =
+                                            before.end.row /= operator.start.row || before.end.col /= operator.start.col
+                                    in
                                     -- A negation only when the term is tight against the `-` on its
                                     -- row: an operand on a later row that happens to start one column
                                     -- past it is subtraction (upstream c0dc2ea, compiler-common#35).
-                                    if operator.end.col == pos.col && operator.end.row == pos.row then
+                                    if spaced && operator.end.col == pos.col && operator.end.row == pos.row then
                                         Parser.succeed (\term_ -> Parser.Loop <| pushStateArg (SourcePosition.at operator.start term_.end (AST.Negate term_)) state)
                                             |> Parser.skip checkIndent
                                             |> Parser.keep term
