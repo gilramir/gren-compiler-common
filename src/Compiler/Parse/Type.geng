@@ -562,8 +562,12 @@ remainders =
 {-| The qualified functions a predicate may call with operands that are not
 paths: `Bitwise`'s methods (geng-lang `m4-refine-wrap.md` §WR12, §WR27), and
 the `BigInt` module's exact functions (§WR43), and a container's `member`
-(§WR47), each by its name, as the compiler's parser reads them. Those of one operand are `oneOperand`; the rest
+(§WR47), each by its name. Those of one operand are `oneOperand`; the rest
 take two.
+
+The compiler's parser reads these, the operators and `remainders` from its
+`AST.Predicate`, the one copy; geng-lang's `harness/predicate_grammar.py`
+(the refine gate) holds these lists to it (§WR85).
 -}
 bitOperations : Array String
 bitOperations =
