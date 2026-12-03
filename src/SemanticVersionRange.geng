@@ -1,6 +1,7 @@
 module SemanticVersionRange exposing
     ( SemanticVersionRange
     , of
+    , atLeast
     , example
     , lowerBound
     , upperBound
@@ -15,13 +16,14 @@ module SemanticVersionRange exposing
     )
 
 
-{-| A module for working with ranges of semantic versions, like `1.0.0 <= v < 2.0.0`.
+{-| A module for working with ranges of semantic versions, like `1.0.0 <= v < 2.0.0`,
+or `1.0.0 <= v` for a range with no upper bound.
 
 @docs SemanticVersionRange, example
 
 ## Construction
 
-@docs of, fromExact, compatibleWith, fromString, jsonDecoder
+@docs of, atLeast, fromExact, compatibleWith, fromString, jsonDecoder
 
 ## Query
 
@@ -39,11 +41,15 @@ import Json.Encode as Encode
 
 
 {-| A range of `SemanticVersion` values between a lower value (inclusive) and an upper
-value (exclusive).
+value (exclusive), or from a lower value up with no upper bound.
+
+A manifest's `geng` field may leave the upper bound off: a package written for
+0.1.0 says `0.1.0 <= v` and is built by any later compiler, unless its author
+knows a break is coming (geng-lang `releasing.md` §RL13.2).
 -}
 @derive(Eq, Inspect)
 type SemanticVersionRange
-    = SemanticVersionRange { lower : SemanticVersion, upper : SemanticVersion }
+    = SemanticVersionRange { lower : SemanticVersion, upper : Maybe SemanticVersion }
 
 
 {-| Construct a [SemanticVersionRange](#SemanticVersionRange) between the two provided
@@ -53,10 +59,18 @@ or equal to the second.
 of : SemanticVersion -> SemanticVersion -> Maybe SemanticVersionRange
 of lower upper =
     if SemanticVersion.compare lower upper /= GT then
-        Just (SemanticVersionRange { lower = lower, upper = upper })
+        Just (SemanticVersionRange { lower = lower, upper = Just upper })
 
     else
         Nothing
+
+
+{-| Construct a [SemanticVersionRange](#SemanticVersionRange) holding the provided
+`SemanticVersion` and every later one: `0.1.0 <= v`.
+-}
+atLeast : SemanticVersion -> SemanticVersionRange
+atLeast lower =
+    SemanticVersionRange { lower = lower, upper = Nothing }
 
 {-| An example range. More specifically, the range `1.0.0 <= v < 2.0.0`.
 -}
@@ -64,7 +78,7 @@ example : SemanticVersionRange
 example =
     SemanticVersionRange
         { lower = { major = 1, minor = 0, patch = 0 }
-        , upper = { major = 2, minor = 0, patch = 0 }
+        , upper = Just { major = 2, minor = 0, patch = 0 }
         }
 
 
@@ -76,77 +90,68 @@ lowerBound (SemanticVersionRange { lower }) =
 
 
 {-| Returns the lowest `SemanticVersion` which is higher than all other versions of the
-[SemanticVersionRange](#SemanticVersionRange).
+[SemanticVersionRange](#SemanticVersionRange), or `Nothing` when the range has no upper
+bound.
 -}
-upperBound : SemanticVersionRange -> SemanticVersion
+upperBound : SemanticVersionRange -> Maybe SemanticVersion
 upperBound (SemanticVersionRange { upper }) =
     upper
 
 
 {-| Construct a [SemanticVersionRange](#SemanticVersionRange) that forms the intersection
-of the two provided values.
+of the two provided values: the higher of the two lower bounds, and the lower of the
+two upper bounds. `Nothing` when they share no version.
 -}
 intersect : SemanticVersionRange -> SemanticVersionRange -> Maybe SemanticVersionRange
-intersect left right =
+intersect (SemanticVersionRange left) (SemanticVersionRange right) =
     let
-        (SemanticVersionRange { lower = lowerLeft, upper = upperLeft }) =
-            left
+        lower =
+            if SemanticVersion.compare left.lower right.lower == LT then
+                right.lower
 
-        (SemanticVersionRange { lower = lowerRight, upper = upperRight }) =
-            right
+            else
+                left.lower
+
+        upper =
+            when { l = left.upper, r = right.upper } is
+                { l = Just l, r = Just r } ->
+                    if SemanticVersion.compare l r == LT then
+                        Just l
+
+                    else
+                        Just r
+
+                { l = Just l, r = Nothing } ->
+                    Just l
+
+                { l = Nothing, r } ->
+                    r
     in
-    when SemanticVersion.compare upperLeft upperRight is
-        LT ->
-            if SemanticVersion.compare upperLeft lowerRight /= GT then
-                Nothing
+    when upper is
+        Just u ->
+            if SemanticVersion.compare lower u == LT then
+                Just (SemanticVersionRange { lower = lower, upper = upper })
 
             else
-                Just <|
-                    when SemanticVersion.compare lowerLeft lowerRight is
-                        LT ->
-                            SemanticVersionRange { lower = lowerRight, upper = upperLeft }
-
-                        EQ ->
-                            SemanticVersionRange { lower = lowerLeft, upper = upperLeft }
-
-                        GT ->
-                            SemanticVersionRange { lower = lowerLeft, upper = upperLeft }
-
-        EQ ->
-            Just <|
-                when SemanticVersion.compare lowerLeft lowerRight is
-                    LT ->
-                        SemanticVersionRange { lower = lowerRight, upper = upperLeft }
-
-                    EQ ->
-                        SemanticVersionRange { lower = lowerLeft, upper = upperLeft }
-
-                    GT ->
-                        SemanticVersionRange { lower = lowerLeft, upper = upperLeft }
-
-        GT ->
-            if SemanticVersion.compare upperRight lowerLeft /= GT then
                 Nothing
-            else
-                Just <|
-                    when SemanticVersion.compare lowerLeft lowerRight is
-                        LT ->
-                            SemanticVersionRange { lower = lowerLeft, upper = upperRight }
 
-                        EQ ->
-                            SemanticVersionRange { lower = lowerLeft, upper = upperRight }
-
-                        GT ->
-                            SemanticVersionRange { lower = lowerRight, upper = upperRight }
+        Nothing ->
+            Just (SemanticVersionRange { lower = lower, upper = Nothing })
 
 
 {-| Whether a version is in the range: at or above its lower bound and below its
-upper bound.
+upper bound, if it has one.
 -}
 contains : SemanticVersion -> SemanticVersionRange -> Bool
 contains version (SemanticVersionRange { lower, upper }) =
     SemanticVersion.compare lower version /= GT
-        && SemanticVersion.compare version upper == LT
+        && (when upper is
+                Just u ->
+                    SemanticVersion.compare version u == LT
+
+                Nothing ->
+                    True
+           )
 
 
 {-| Construct a [SemanticVersionRange](#SemanticVersionRange) that is compatible with the
@@ -159,13 +164,13 @@ compatibleWith ver =
     if ver.major < 1 then
         SemanticVersionRange
             { lower = { major = ver.major, minor = ver.minor, patch = 0 }
-            , upper = { major = ver.major, minor = ver.minor + 1, patch = 0 }
+            , upper = Just { major = ver.major, minor = ver.minor + 1, patch = 0 }
             }
 
     else
         SemanticVersionRange
             { lower = { major = ver.major, minor = ver.minor, patch = 0 }
-            , upper = { major = ver.major + 1, minor = 0, patch = 0 }
+            , upper = Just { major = ver.major + 1, minor = 0, patch = 0 }
             }
 
 
@@ -178,15 +183,20 @@ fromExact : SemanticVersion -> SemanticVersionRange
 fromExact ({ major, minor, patch } as lower) =
     SemanticVersionRange
         { lower = lower
-        , upper = { major = major, minor = minor, patch = patch + 1 }
+        , upper = Just { major = major, minor = minor, patch = patch + 1 }
         }
 
 
-{-| Convert a `String` formatted like `1.0.0 <= v < 2.0.0` to a [SemanticVerisonRange](#SemanticVersionRange).
+{-| Convert a `String` formatted like `1.0.0 <= v < 2.0.0`, or `1.0.0 <= v` for a
+range with no upper bound, to a [SemanticVersionRange](#SemanticVersionRange).
 -}
 fromString : String -> Maybe SemanticVersionRange
 fromString str =
-    when str |> String.keepIf (\char -> char /= ' ') |> String.split "<=v<" is
+    let
+        compact =
+            String.keepIf (\char -> char /= ' ') str
+    in
+    when String.split "<=v<" compact is
         [ lowerStr, upperStr ] ->
             when
                 { maybeLower = SemanticVersion.fromString lowerStr
@@ -194,9 +204,17 @@ fromString str =
                 }
             is
             { maybeLower = Just lower, maybeUpper = Just upper } ->
-                Just (SemanticVersionRange { lower = lower, upper = upper })
+                of lower upper
 
             _ ->
+                Nothing
+
+        [ _ ] ->
+            if String.endsWith "<=v" compact then
+                SemanticVersion.fromString (String.dropLast 3 compact)
+                    |> Maybe.map atLeast
+
+            else
                 Nothing
 
         _ ->
@@ -223,7 +241,12 @@ jsonDecoder =
 -}
 toString : SemanticVersionRange -> String
 toString (SemanticVersionRange { lower, upper }) =
-    SemanticVersion.toString lower ++ " <= v < " ++ SemanticVersion.toString upper
+    when upper is
+        Just u ->
+            SemanticVersion.toString lower ++ " <= v < " ++ SemanticVersion.toString u
+
+        Nothing ->
+            SemanticVersion.toString lower ++ " <= v"
 
 
 {-| Encode a [SemanticVersionRange](#SemanticVersionRange) as JSON.
