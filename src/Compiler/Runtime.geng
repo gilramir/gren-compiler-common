@@ -10,6 +10,7 @@ module Compiler.Runtime exposing
     , isBuilt
     , built
     , builtNames
+    , impliedTargets
     )
 
 
@@ -36,6 +37,10 @@ own. A package may declare any of the nine.
 ## Value conversion
 
 @docs toString, fromString, fromPlatform, toPlatform, isBuilt, built, builtNames
+
+## Targets
+
+@docs impliedTargets
 -}
 
 import Compiler.Platform as Platform exposing (Platform)
@@ -170,6 +175,27 @@ toPlatform runtime =
         Windows -> Just Platform.Node
         Host -> Just Platform.Host
         _ -> Nothing
+
+
+{-| The targets a package of this runtime is taken to serve when its
+`geng.toml` declares no `target` (geng-lang `geng-doc.md` §DC13, Dgmk48): `any`
+every one, `browser` and `node` `js` and `wasm`, `beam` `beam`, and `os`, the
+operating systems under it and `host` `native`. A package whose externs serve
+less must say so with `target`, so that a reader of its manifest is not told
+`any` of a package only JavaScript can build.
+-}
+impliedTargets : Runtime -> Array String
+impliedTargets runtime =
+    when runtime is
+        Any -> [ "beam", "js", "native", "wasm" ]
+        Browser -> [ "js", "wasm" ]
+        Node -> [ "js", "wasm" ]
+        Beam -> [ "beam" ]
+        Os -> [ "native" ]
+        Linux -> [ "native" ]
+        Darwin -> [ "native" ]
+        Windows -> [ "native" ]
+        Host -> [ "native" ]
 
 
 {-| Whether the compiler builds for a runtime.
