@@ -1,5 +1,5 @@
 [package]
-name = "github.com/geng-language/compiler-common"
+name = "compiler-common"
 version = "3.0.0"
 summary = "Common functionality of the Gren compiler"
 license = "BSD-3-Clause"

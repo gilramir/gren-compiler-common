@@ -16,6 +16,8 @@ tests =
             , accepts "gitlab.com/acme/tooling/argparse"
             , accepts "git.corp.example/team/pkg.git/sub"
             , accepts "core"
+            , accepts "os"
+            , accepts "civil-time"
             , accepts "a-b.example/X_y.z/Upper"
             , test "toString gives back what was read" <| \{} ->
                 Pkg.fromString "gitlab.com/acme/tooling/argparse"
@@ -42,6 +44,12 @@ tests =
                 , refuses "github.com/x y/z" "whitespace"
                 , refuses "github.com/x]/y" "a bracket"
                 , refuses "Core" "Core, which is not core"
+                , refuses "Os" "a standard name with an upper-case letter"
+                , refuses "-os" "a standard name beginning with a hyphen"
+                , refuses "os-" "a standard name ending with a hyphen"
+                , refuses "civil_time" "an underscore in a standard name"
+                , refuses "app" "app, which the backend keeps for an application's modules"
+                , refuses "kernel" "kernel, which the backend keeps for the kernel"
                 ]
             ]
         , describe "isPrefix"
@@ -70,7 +78,7 @@ tests =
             ]
         , describe "toFileName"
             [ test "the documented example" <| \{} ->
-                Expect.equal "github_dcom-geng_hlanguage-node" (Pkg.toFileName Pkg.node)
+                Expect.equal "github_dcom-geng_hlanguage-argparse" (Pkg.toFileName (name "github.com/geng-language/argparse"))
             , test "_ . and - each have an escape, and / is -" <| \{} ->
                 Expect.equal "a_ub_dc_hd-e" (Pkg.escapePath "a_b.c-d/e")
             , test "two identifiers that differ only in their separators differ" <| \{} ->
@@ -79,6 +87,14 @@ tests =
                     (Pkg.toFileName (name "host.example/a/b-c"))
             , test "an escaped name has no __ in it" <| \{} ->
                 Expect.equal False (String.contains "__" (Pkg.toFileName (name "a__b.example/c__d/_e_")))
+            ]
+        , describe "isStandard"
+            [ test "core is standard" <| \{} ->
+                Expect.equal True (Pkg.isStandard Pkg.core)
+            , test "a bare name is standard" <| \{} ->
+                Expect.equal (Just True) (Maybe.map Pkg.isStandard (Pkg.fromString "test-runner-node"))
+            , test "a hosted identifier is not" <| \{} ->
+                Expect.equal (Just False) (Maybe.map Pkg.isStandard (Pkg.fromString "github.com/geng-language/argparse"))
             ]
         , describe "isCore"
             [ test "core is core" <| \{} ->
