@@ -1,121 +1,129 @@
-module Test.Compiler.Parse.Space exposing ( tests )
+module Test.Compiler.Parse.Space exposing (suites)
 
-import Test.Compiler.Parse.Run as Run
-import Expect exposing (Expectation)
-import Test exposing (Test, describe, test)
-import String.Parser.Advanced as Parser exposing (Parser)
-import Compiler.Parse.Space as PS
 import Compiler.Parse.Context as Context exposing (Context)
-import Dict
+import Compiler.Parse.Space as PS
 import Compiler.SourcePosition as SourcePosition
+import Dict
+import Expect exposing (Expectation)
+import String.Parser.Advanced as Parser exposing (Parser)
+import Test exposing (Test, group, pure)
+import Test.Compiler.Parse.Run as Run
 
 
-tests : Test
-tests =
-    describe "Parse.Space"
-        [ describe "parser"
-            [ test "parses spaces" <| \_ ->
-                Run.run PS.parser Context.empty "   "
-                    |> Expect.equal (Ok {})
-            , test "parses newlines" <| \_ ->
-                Run.run PS.parser Context.empty "\n"
-                    |> Expect.equal (Ok {})
-            , test "parses mixed whitespace" <| \_ ->
-                Run.run PS.parser Context.empty " \n \r "
-                    |> Expect.equal (Ok {})
-            , test "parses empty string" <| \_ ->
-                Run.run PS.parser Context.empty ""
-                    |> Expect.equal (Ok {})
-            , test "a direction control written as itself is refused in a line comment" <| \_ ->
-                Run.run PS.parser Context.empty "-- a\u{202E}b\n"
-                    |> expectBidiControl 0x202E
-            , test "a direction control written as itself is refused in a block comment" <| \_ ->
-                Run.run PS.parser Context.empty "{- a\u{2069}b -}"
-                    |> expectBidiControl 0x2069
-            , test "a comment in right-to-left letters is accepted" <| \_ ->
-                Run.run PS.parser Context.empty "-- \u{05E9}\u{05DC}\u{05D5}\u{05DD}\n"
-                    |> Expect.equal (Ok {})
-            , test "can read from context where the first non-space col began" <| \_ ->
-                Run.run payloadParser Context.empty "a"
-                    |> expectLineStart 1
-            , test "can read from context where the first non-space col began (indented)" <| \_ ->
-                Run.run payloadParser Context.empty "   a"
-                    |> expectLineStart 4
-            , test "setIndentToStartOfLine" <| \_ ->
+suites : Array Test.Suite
+suites =
+    [ Test.suite
+        { name = "Parse.Space"
+        , setUpSuite = Test.noSuiteFixture
+        , tearDownSuite = Test.noTearDown
+        , setUp = Test.noFixture
+        , tearDown = Test.noTearDown
+        , tests =
+            [ group "parser"
+                [ pure "parses spaces" <| \_ ->
+                    Run.run PS.parser Context.empty "   "
+                        |> Expect.equal (Ok {})
+                , pure "parses newlines" <| \_ ->
+                    Run.run PS.parser Context.empty "\n"
+                        |> Expect.equal (Ok {})
+                , pure "parses mixed whitespace" <| \_ ->
+                    Run.run PS.parser Context.empty " \n \r "
+                        |> Expect.equal (Ok {})
+                , pure "parses empty string" <| \_ ->
+                    Run.run PS.parser Context.empty ""
+                        |> Expect.equal (Ok {})
+                , pure "a direction control written as itself is refused in a line comment" <| \_ ->
+                    Run.run PS.parser Context.empty "-- a\u{202E}b\n"
+                        |> expectBidiControl 0x202E
+                , pure "a direction control written as itself is refused in a block comment" <| \_ ->
+                    Run.run PS.parser Context.empty "{- a\u{2069}b -}"
+                        |> expectBidiControl 0x2069
+                , pure "a comment in right-to-left letters is accepted" <| \_ ->
+                    Run.run PS.parser Context.empty "-- \u{05E9}\u{05DC}\u{05D5}\u{05DD}\n"
+                        |> Expect.equal (Ok {})
+                , pure "can read from context where the first non-space col began" <| \_ ->
+                    Run.run payloadParser Context.empty "a"
+                        |> expectLineStart 1
+                , pure "can read from context where the first non-space col began (indented)" <| \_ ->
+                    Run.run payloadParser Context.empty "   a"
+                        |> expectLineStart 4
+                , pure "setIndentToStartOfLine" <| \_ ->
+                    let
+                        setIndentParser =
+                            Parser.succeed identity
+                                |> Parser.skip PS.parser
+                                |> Parser.keep (PS.scopeIndentToLineStart Parser.getPayload)
+                    in
+                    Run.run setIndentParser Context.empty "    b"
+                        |> Result.map .indent
+                        |> Expect.equal (Ok 5)
+                ]
+            , group "comments" <|
+                [ pure "parses line comments" <| \_ ->
+                    Run.run (parseToEnd payloadParser) Context.empty "-- this is a line comment"
+                        |> expectComment
+                            (SourcePosition.at
+                                { row = 1, col = 1 }
+                                { row = 1, col = 26 }
+                                (Context.Line " this is a line comment")
+                            )
+                , pure "parses line comments even when prefixed with space" <| \_ ->
+                    Run.run (parseToEnd payloadParser) Context.empty "  -- this is a line comment"
+                        |> expectComment
+                            (SourcePosition.at
+                                { row = 1, col = 3 }
+                                { row = 1, col = 28 }
+                                (Context.Line " this is a line comment")
+                            )
+                , pure "block comments" <| \_ ->
+                    Run.run (parseToEnd payloadParser) Context.empty "{- this is a block comment -}"
+                        |> expectComment
+                            (SourcePosition.at
+                                { row = 1, col = 1 }
+                                { row = 1, col = 30 }
+                                (Context.Block " this is a block comment ")
+                            )
+                , pure "nested block comment" <| \_ ->
+                    Run.run (parseToEnd payloadParser) Context.empty "{- checks for --, {- -} and {-| -} comments. -}"
+                        |> expectComment
+                            (SourcePosition.at
+                                { row = 1, col = 1 }
+                                { row = 1, col = 48 }
+                                (Context.Block " checks for --, {- -} and {-| -} comments. ")
+                            )
+                ]
+            , group "checkIndent" <|
                 let
-                    setIndentParser =
-                        Parser.succeed identity
+                    indentParser =
+                        Parser.succeed {}
                             |> Parser.skip PS.parser
-                            |> Parser.keep (PS.scopeIndentToLineStart Parser.getPayload)
+                            |> Parser.mapError (\_ -> {})
+                            |> Parser.andThen (\_ -> PS.checkIndent)
                 in
-                Run.run setIndentParser Context.empty "    b"
-                    |> Result.map .indent
-                    |> Expect.equal (Ok 5)
+                [ pure "succeeds when column is greater than indent" <| \_ ->
+                    let
+                        context =
+                            { Context.empty | indent = 2 }
+                    in
+                    Run.run indentParser context "  x"
+                        |> Expect.equal (Ok {})
+                , pure "fails when column is less than indent" <| \_ ->
+                    let
+                        context =
+                            { Context.empty | indent = 4 }
+                    in
+                    Run.run indentParser context "  x"
+                        |> expectProblem
+                , pure "fails when column is 1" <| \_ ->
+                    let
+                        context =
+                            { Context.empty | indent = 1 }
+                    in
+                    Run.run indentParser context "x"
+                        |> expectProblem
+                ]
             ]
-    , describe "comments" <|
-        [ test "parses line comments" <| \_ ->
-            Run.run (parseToEnd payloadParser) Context.empty "-- this is a line comment"
-                |> expectComment
-                    (SourcePosition.at
-                        { row = 1, col = 1 }
-                        { row = 1, col = 26 }
-                        (Context.Line " this is a line comment" )
-                    )
-        , test "parses line comments even when prefixed with space" <| \_ ->
-            Run.run (parseToEnd payloadParser) Context.empty "  -- this is a line comment"
-                |> expectComment
-                    (SourcePosition.at
-                        { row = 1, col = 3 }
-                        { row = 1, col = 28 }
-                        (Context.Line " this is a line comment")
-                    )
-        , test "block comments" <| \_ ->
-            Run.run (parseToEnd payloadParser) Context.empty "{- this is a block comment -}"
-                |> expectComment
-                    (SourcePosition.at
-                        { row = 1, col = 1 }
-                        { row = 1, col = 30 }
-                        (Context.Block " this is a block comment ")
-                    )
-        , test "nested block comment" <| \_ ->
-            Run.run (parseToEnd payloadParser) Context.empty "{- checks for --, {- -} and {-| -} comments. -}"
-                |> expectComment
-                    (SourcePosition.at
-                        { row = 1, col = 1 }
-                        { row = 1, col = 48 }
-                        (Context.Block " checks for --, {- -} and {-| -} comments. ")
-                    )
-        ]
-    , describe "checkIndent" <|
-        let
-            indentParser =
-                Parser.succeed {}
-                    |> Parser.skip PS.parser
-                    |> Parser.mapError (\_ -> {})
-                    |> Parser.andThen (\_ -> PS.checkIndent)
-        in    
-        [ test "succeeds when column is greater than indent" <| \_ ->
-            let
-                context =
-                    { Context.empty | indent = 2 }
-            in
-            Run.run indentParser context "  x"
-                |> Expect.equal (Ok {})
-        , test "fails when column is less than indent" <| \_ ->
-            let
-                context =
-                    { Context.empty | indent = 4 }
-            in
-            Run.run indentParser context "  x"
-                |> expectProblem
-        , test "fails when column is 1" <| \_ ->
-            let
-                context =
-                    { Context.empty | indent = 1 }
-            in
-            Run.run indentParser context "x"
-                |> expectProblem
-        ]
+        }
     ]
 
 
@@ -124,6 +132,7 @@ expectProblem result =
     when result is
         Ok _ ->
             Expect.fail "Expected parser to fail but it succeeded"
+
         Err _ ->
             Expect.pass
 

@@ -1,4 +1,4 @@
-module Test.Compiler.Parse.Classes exposing ( tests )
+module Test.Compiler.Parse.Classes exposing (suites)
 
 {-| The four syntactic additions M1b's classes make, in the Gren parser:
 `=>`, `class`, `instance` and `@derive`.
@@ -9,333 +9,341 @@ those legible next to each other. The Haskell frontend's `ConstraintSpec`,
 `ClassSpec` and `InstanceSpec` ask the same questions of the same sources.
 -}
 
-import Test.Compiler.Parse.Run as Run
-import Expect exposing (Expectation)
-import Test exposing (Test, describe, test)
-import String.Parser.Advanced as Parser
+import Compiler.Ast.Source as AST
+import Compiler.Parse.Context as Context
 import Compiler.Parse.Declaration as PD
 import Compiler.Parse.Type as PT
-import Compiler.Parse.Context as Context
-import Compiler.Ast.Source as AST
+import Expect exposing (Expectation)
+import String.Parser.Advanced as Parser
+import Test exposing (Test, group, pure)
+import Test.Compiler.Parse.Run as Run
 
 
-tests : Test
-tests =
-    describe "Parse.Classes"
-        [ describe "Constraint contexts"
-            [ test "one constraint" <| \_ ->
-                expectContext [ { class = "Eq", var = "a" } ] "Eq a => a -> a -> Bool"
-            , test "several constraints, parenthesized" <| \_ ->
-                expectContext
-                    [ { class = "Eq", var = "a" }, { class = "Ord", var = "b" } ]
-                    "(Eq a, Ord b) => a -> b -> Bool"
-            , test "a qualified class name" <| \_ ->
-                expectContext [ { class = "Basics.Eq", var = "a" } ] "Basics.Eq a => a -> Bool"
-            , test "redundant parentheses around one constraint are not recorded" <| \_ ->
-                expectContext [ { class = "Eq", var = "a" } ] "(Eq a) => a -> Bool"
-            ]
-        , describe "Things that are not contexts"
-            [ test "a type that happens to look like a constraint" <| \_ ->
-                expectContext [] "Eq a"
-            , test "a constraint-shaped argument to a function type" <| \_ ->
-                expectContext [] "Eq a -> Bool"
-            , test "a parenthesized function type" <| \_ ->
-                expectContext [] "(a -> b) -> a -> b"
-            , test "a record type" <| \_ ->
-                expectContext [] "{ n : Int } -> Int"
-            ]
-        , describe "Layout (D116)"
-            [ test "an expanded context, with => in the column -> uses" <| \_ ->
-                expectDecl
-                    (AValue "f")
-                    """
-                    f :
-                        ( Eq a
-                        , Ord b
-                        )
-                        => a
-                        -> b
-                        -> Bool
-                    f _ _ =
-                        True
-                    """
-            , test "an expanded context with one constraint and no parentheses" <| \_ ->
-                expectDecl
-                    (AValue "f")
-                    """
-                    f :
-                        Eq a
-                        => a
-                        -> Bool
-                    f _ =
-                        True
-                    """
-            ]
-        , describe "Class declarations"
-            [ test "one method" <| \_ ->
-                expectDecl
-                    (AClass { name = "Inspect", var = "a", methods = [ "inspect" ] })
-                    """
-                    class Inspect a where
-                        inspect : a -> String
-                    """
-            , test "several methods" <| \_ ->
-                expectDecl
-                    (AClass { name = "Eq", var = "a", methods = [ "eq", "ne" ] })
-                    """
-                    class Eq a where
-                        eq : a -> a -> Bool
-                        ne : a -> a -> Bool
-                    """
-            , test "the body ends where the indentation does" <| \_ ->
-                -- A top-level annotation below the class is not another method,
-                -- however well it parses as one.
-                expectDecl
-                    (AClass { name = "Eq", var = "a", methods = [ "eq" ] })
-                    """
-                    class Eq a where
-                        eq : a -> a -> Bool
-                    x : Int
-                    """
-            , test "a method whose own annotation carries a context" <| \_ ->
-                expectDecl
-                    (AClass { name = "Sortable", var = "a", methods = [ "sortBy" ] })
-                    """
-                    class Sortable a where
-                        sortBy : Ord b => (a -> b) -> a -> a
-                    """
-            ]
-        , describe "`class` and `instance` are still identifiers"
-            [ test "a value named class" <| \_ ->
-                expectDecl (AValue "class")
-                    """
-                    class : String -> String
-                    class name =
-                        name
-                    """
-            , test "a value named class with no annotation" <| \_ ->
-                expectDecl (AValue "class")
-                    """
-                    class =
-                        1
-                    """
-            , test "a value named instance" <| \_ ->
-                expectDecl (AValue "instance")
-                    """
-                    instance =
-                        1
-                    """
-            , test "a type alias whose field is named class" <| \_ ->
-                expectDecl (AnAlias "Attr")
-                    """
-                    type alias Attr =
-                        { class : String }
-                    """
-            ]
-        , describe "Instance declarations"
-            [ test "one method" <| \_ ->
-                expectDecl
-                    (AnInstance { hasContext = False, methods = [ "inspect" ] })
-                    """
-                    instance Inspect Path where
-                        inspect path =
-                            "a path"
-                    """
-            , test "a context and several methods" <| \_ ->
-                expectDecl
-                    (AnInstance { hasContext = True, methods = [ "eq", "ne" ] })
-                    """
-                    instance Eq a => Eq (Array a) where
-                        eq p q =
+suites : Array Test.Suite
+suites =
+    [ Test.suite
+        { name = "Parse.Classes"
+        , setUpSuite = Test.noSuiteFixture
+        , tearDownSuite = Test.noTearDown
+        , setUp = Test.noFixture
+        , tearDown = Test.noTearDown
+        , tests =
+            [ group "Constraint contexts"
+                [ pure "one constraint" <| \_ ->
+                    expectContext [ { class = "Eq", var = "a" } ] "Eq a => a -> a -> Bool"
+                , pure "several constraints, parenthesized" <| \_ ->
+                    expectContext
+                        [ { class = "Eq", var = "a" }, { class = "Ord", var = "b" } ]
+                        "(Eq a, Ord b) => a -> b -> Bool"
+                , pure "a qualified class name" <| \_ ->
+                    expectContext [ { class = "Basics.Eq", var = "a" } ] "Basics.Eq a => a -> Bool"
+                , pure "redundant parentheses around one constraint are not recorded" <| \_ ->
+                    expectContext [ { class = "Eq", var = "a" } ] "(Eq a) => a -> Bool"
+                ]
+            , group "Things that are not contexts"
+                [ pure "a type that happens to look like a constraint" <| \_ ->
+                    expectContext [] "Eq a"
+                , pure "a constraint-shaped argument to a function type" <| \_ ->
+                    expectContext [] "Eq a -> Bool"
+                , pure "a parenthesized function type" <| \_ ->
+                    expectContext [] "(a -> b) -> a -> b"
+                , pure "a record type" <| \_ ->
+                    expectContext [] "{ n : Int } -> Int"
+                ]
+            , group "Layout (D116)"
+                [ pure "an expanded context, with => in the column -> uses" <| \_ ->
+                    expectDecl
+                        (AValue "f")
+                        """
+                        f :
+                            ( Eq a
+                            , Ord b
+                            )
+                            => a
+                            -> b
+                            -> Bool
+                        f _ _ =
                             True
+                        """
+                , pure "an expanded context with one constraint and no parentheses" <| \_ ->
+                    expectDecl
+                        (AValue "f")
+                        """
+                        f :
+                            Eq a
+                            => a
+                            -> Bool
+                        f _ =
+                            True
+                        """
+                ]
+            , group "Class declarations"
+                [ pure "one method" <| \_ ->
+                    expectDecl
+                        (AClass { name = "Inspect", var = "a", methods = [ "inspect" ] })
+                        """
+                        class Inspect a where
+                            inspect : a -> String
+                        """
+                , pure "several methods" <| \_ ->
+                    expectDecl
+                        (AClass { name = "Eq", var = "a", methods = [ "eq", "ne" ] })
+                        """
+                        class Eq a where
+                            eq : a -> a -> Bool
+                            ne : a -> a -> Bool
+                        """
+                , pure "the body ends where the indentation does" <| \_ ->
+                    -- A top-level annotation below the class is not another method,
+                    -- however well it parses as one.
+                    expectDecl
+                        (AClass { name = "Eq", var = "a", methods = [ "eq" ] })
+                        """
+                        class Eq a where
+                            eq : a -> a -> Bool
+                        x : Int
+                        """
+                , pure "a method whose own annotation carries a context" <| \_ ->
+                    expectDecl
+                        (AClass { name = "Sortable", var = "a", methods = [ "sortBy" ] })
+                        """
+                        class Sortable a where
+                            sortBy : Ord b => (a -> b) -> a -> a
+                        """
+                ]
+            , group "`class` and `instance` are still identifiers"
+                [ pure "a value named class" <| \_ ->
+                    expectDecl (AValue "class")
+                        """
+                        class : String -> String
+                        class name =
+                            name
+                        """
+                , pure "a value named class with no annotation" <| \_ ->
+                    expectDecl (AValue "class")
+                        """
+                        class =
+                            1
+                        """
+                , pure "a value named instance" <| \_ ->
+                    expectDecl (AValue "instance")
+                        """
+                        instance =
+                            1
+                        """
+                , pure "a type alias whose field is named class" <| \_ ->
+                    expectDecl (AnAlias "Attr")
+                        """
+                        type alias Attr =
+                            { class : String }
+                        """
+                ]
+            , group "Instance declarations"
+                [ pure "one method" <| \_ ->
+                    expectDecl
+                        (AnInstance { hasContext = False, methods = [ "inspect" ] })
+                        """
+                        instance Inspect Path where
+                            inspect path =
+                                "a path"
+                        """
+                , pure "a context and several methods" <| \_ ->
+                    expectDecl
+                        (AnInstance { hasContext = True, methods = [ "eq", "ne" ] })
+                        """
+                        instance Eq a => Eq (Array a) where
+                            eq p q =
+                                True
 
-                        ne p q =
-                            False
-                    """
-            ]
-        , describe "@affine (geng-lang D921, D944)"
-            [ test "on a custom type" <| \_ ->
-                """
-                @affine
-                type Lines
-                    = Lines Int
-                """
-                    |> Run.run PD.parser Context.empty
-                    |> Result.map
-                        (\decl ->
-                            when decl.value is
-                                PD.Union u ->
-                                    Just { affine = u.affine, keyword = u.keyword }
-
-                                _ ->
-                                    Nothing
-                        )
-                    |> Expect.equal (Ok (Just { affine = True, keyword = { row = 2, col = 1 } }))
-            , test "a custom type without it is not affine" <| \_ ->
-                """
-                type Lines
-                    = Lines Int
-                """
-                    |> Run.run PD.parser Context.empty
-                    |> Result.map
-                        (\decl ->
-                            when decl.value is
-                                PD.Union u ->
-                                    Just u.affine
-
-                                _ ->
-                                    Nothing
-                        )
-                    |> Expect.equal (Ok (Just False))
-            , test "on a type alias is refused" <| \_ ->
-                expectRefused
+                            ne p q =
+                                False
+                        """
+                ]
+            , group "@affine (geng-lang D921, D944)"
+                [ pure "on a custom type" <| \_ ->
                     """
                     @affine
-                    type alias Report =
-                        { lines : Int }
+                    type Lines
+                        = Lines Int
                     """
-            , test "on a value is refused" <| \_ ->
-                expectRefused
-                    """
-                    @affine
-                    lines : Int
-                    lines =
-                        1
-                    """
-            ]
-        , describe "@measure (geng-lang m4-refine-t1.md TO14)"
-            [ test "on an annotated value" <| \_ ->
-                """
-                @measure
-                isEmpty : Shape -> Bool
-                isEmpty s =
-                    when s is
-                        Empty ->
-                            True
+                        |> Run.run PD.parser Context.empty
+                        |> Result.map
+                            (\decl ->
+                                when decl.value is
+                                    PD.Union u ->
+                                        Just { affine = u.affine, keyword = u.keyword }
 
-                        _ ->
-                            False
-                """
-                    |> Run.run PD.parser Context.empty
-                    |> Result.map
-                        (\decl ->
-                            when decl.value is
-                                PD.Value v ->
-                                    Just { measure = v.measure, inline = v.inline }
+                                    _ ->
+                                        Nothing
+                            )
+                        |> Expect.equal (Ok (Just { affine = True, keyword = { row = 2, col = 1 } }))
+                , pure "a custom type without it is not affine" <| \_ ->
+                    """
+                    type Lines
+                        = Lines Int
+                    """
+                        |> Run.run PD.parser Context.empty
+                        |> Result.map
+                            (\decl ->
+                                when decl.value is
+                                    PD.Union u ->
+                                        Just u.affine
 
-                                _ ->
-                                    Nothing
-                        )
-                    |> Expect.equal (Ok (Just { measure = True, inline = False }))
-            , test "on a value without an annotation is refused" <| \_ ->
-                expectRefused
+                                    _ ->
+                                        Nothing
+                            )
+                        |> Expect.equal (Ok (Just False))
+                , pure "on a type alias is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @affine
+                        type alias Report =
+                            { lines : Int }
+                        """
+                , pure "on a value is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @affine
+                        lines : Int
+                        lines =
+                            1
+                        """
+                ]
+            , group "@measure (geng-lang m4-refine-t1.md TO14)"
+                [ pure "on an annotated value" <| \_ ->
                     """
                     @measure
+                    isEmpty : Shape -> Bool
                     isEmpty s =
-                        False
-                    """
-            , test "on a custom type is refused" <| \_ ->
-                expectRefused
-                    """
-                    @measure
-                    type Shape
-                        = Empty
-                    """
-            ]
-        , describe "@candidate (geng-lang m4-refine-wrap.md §WR11)"
-            [ test "on an annotated value" <| \_ ->
-                """
-                @candidate
-                half : (n : Int where 0 <= n) -> (r : Int where r <= n)
-                half n =
-                    n // 2
-                """
-                    |> Run.run PD.parser Context.empty
-                    |> Result.map
-                        (\decl ->
-                            when decl.value is
-                                PD.Value v ->
-                                    Just { candidate = v.candidate, measure = v.measure, inline = v.inline }
+                        when s is
+                            Empty ->
+                                True
 
-                                _ ->
-                                    Nothing
-                        )
-                    |> Expect.equal (Ok (Just { candidate = True, measure = False, inline = False }))
-            , test "on a value without an annotation is refused" <| \_ ->
-                expectRefused
+                            _ ->
+                                False
+                    """
+                        |> Run.run PD.parser Context.empty
+                        |> Result.map
+                            (\decl ->
+                                when decl.value is
+                                    PD.Value v ->
+                                        Just { measure = v.measure, inline = v.inline }
+
+                                    _ ->
+                                        Nothing
+                            )
+                        |> Expect.equal (Ok (Just { measure = True, inline = False }))
+                , pure "on a value without an annotation is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @measure
+                        isEmpty s =
+                            False
+                        """
+                , pure "on a custom type is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @measure
+                        type Shape
+                            = Empty
+                        """
+                ]
+            , group "@candidate (geng-lang m4-refine-wrap.md §WR11)"
+                [ pure "on an annotated value" <| \_ ->
                     """
                     @candidate
+                    half : (n : Int where 0 <= n) -> (r : Int where r <= n)
                     half n =
                         n // 2
                     """
-            , test "on a custom type is refused" <| \_ ->
-                expectRefused
-                    """
-                    @candidate
-                    type Shape
-                        = Empty
-                    """
-            ]
-        , describe "@derive"
-            [ test "on a custom type" <| \_ ->
-                expectDecl
-                    (AUnion { name = "UserId", derives = [ "Eq", "Ord", "Inspect" ] })
-                    """
-                    @derive(Eq, Ord, Inspect)
-                    type UserId
-                        = UserId Int
-                    """
-            , test "the `type` keyword's position is recorded, below a comment under the attribute" <| \_ ->
-                """
-                @derive(Eq) {- a
-                   b -} -- c
-                type UserId
-                    = UserId Int
-                """
-                    |> Run.run PD.parser Context.empty
-                    |> Result.map
-                        (\decl ->
-                            when decl.value is
-                                PD.Union u ->
-                                    Just u.keyword
+                        |> Run.run PD.parser Context.empty
+                        |> Result.map
+                            (\decl ->
+                                when decl.value is
+                                    PD.Value v ->
+                                        Just { candidate = v.candidate, measure = v.measure, inline = v.inline }
 
-                                _ ->
-                                    Nothing
-                        )
-                    |> Expect.equal (Ok (Just { row = 3, col = 1 }))
-            , test "a custom type without it derives nothing here" <| \_ ->
-                expectDecl
-                    (AUnion { name = "UserId", derives = [] })
+                                    _ ->
+                                        Nothing
+                            )
+                        |> Expect.equal (Ok (Just { candidate = True, measure = False, inline = False }))
+                , pure "on a value without an annotation is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @candidate
+                        half n =
+                            n // 2
+                        """
+                , pure "on a custom type is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @candidate
+                        type Shape
+                            = Empty
+                        """
+                ]
+            , group "@derive"
+                [ pure "on a custom type" <| \_ ->
+                    expectDecl
+                        (AUnion { name = "UserId", derives = [ "Eq", "Ord", "Inspect" ] })
+                        """
+                        @derive(Eq, Ord, Inspect)
+                        type UserId
+                            = UserId Int
+                        """
+                , pure "the `type` keyword's position is recorded, below a comment under the attribute" <| \_ ->
                     """
+                    @derive(Eq) {- a
+                       b -} -- c
                     type UserId
                         = UserId Int
                     """
-            , test "on a type alias is refused" <| \_ ->
-                expectRefused
-                    """
-                    @derive(Eq)
-                    type alias Attr =
-                        { class : String }
-                    """
-            , test "on a value is refused" <| \_ ->
-                expectRefused
-                    """
-                    @derive(Eq)
-                    x : Int
-                    x =
-                        1
-                    """
-            , test "the declaration has to be on the line below it" <| \_ ->
-                expectRefused "@derive(Eq) type UserId = UserId Int\n"
-            , test "an attribute that is not `derive` is refused" <| \_ ->
-                expectRefused
-                    """
-                    @extern
-                    type UserId
-                        = UserId Int
-                    """
+                        |> Run.run PD.parser Context.empty
+                        |> Result.map
+                            (\decl ->
+                                when decl.value is
+                                    PD.Union u ->
+                                        Just u.keyword
+
+                                    _ ->
+                                        Nothing
+                            )
+                        |> Expect.equal (Ok (Just { row = 3, col = 1 }))
+                , pure "a custom type without it derives nothing here" <| \_ ->
+                    expectDecl
+                        (AUnion { name = "UserId", derives = [] })
+                        """
+                        type UserId
+                            = UserId Int
+                        """
+                , pure "on a type alias is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @derive(Eq)
+                        type alias Attr =
+                            { class : String }
+                        """
+                , pure "on a value is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @derive(Eq)
+                        x : Int
+                        x =
+                            1
+                        """
+                , pure "the declaration has to be on the line below it" <| \_ ->
+                    expectRefused "@derive(Eq) type UserId = UserId Int\n"
+                , pure "an attribute that is not `derive` is refused" <| \_ ->
+                    expectRefused
+                        """
+                        @extern
+                        type UserId
+                            = UserId Int
+                        """
+                ]
             ]
-        ]
+        }
+    ]
 
 
 -- SUMMARIES

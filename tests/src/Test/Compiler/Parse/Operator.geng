@@ -1,61 +1,69 @@
-module Test.Compiler.Parse.Operator exposing ( tests )
+module Test.Compiler.Parse.Operator exposing (suites)
 
-import Test.Compiler.Parse.Run as Run
-import Expect exposing (Expectation)
-import Test exposing (Test, describe, test)
-import String.Parser.Advanced as Parser
-import Compiler.Parse.Operator as PO
 import Compiler.Parse.Context as Context exposing (Context)
+import Compiler.Parse.Operator as PO
+import Expect exposing (Expectation)
+import String.Parser.Advanced as Parser
+import Test exposing (Test, group, pure)
+import Test.Compiler.Parse.Run as Run
 
 
-tests : Test
-tests =
-    describe "Parse.Operator"
-        [ describe "Valid operators"
-            [ test "Basic arithmetic operators" <| \_ ->
-                run "+" |> Expect.equal (Ok "+")
-            , test "Compound operators" <| \_ ->
-                run "+=" |> Expect.equal (Ok "+=")
-            , test "Comparison operators" <| \_ ->
-                run "<=" |> Expect.equal (Ok "<=")
-            , test "Equality operators" <| \_ ->
-                run "!=" |> Expect.equal (Ok "!=")
-            , test "Logical operators" <| \_ ->
-                run "&&" |> Expect.equal (Ok "&&")
-            , test "Bitwise operators" <| \_ ->
-                run "<<" |> Expect.equal (Ok "<<")
-            , test "Miscellaneous operators" <| \_ ->
-                run "?" |> Expect.equal (Ok "?")
-            , test "Complex operator" <| \_ ->
-                run "<=>" |> Expect.equal (Ok "<=>")
-            , test "Pipe forward operator" <| \_ ->
-                run "|>" |> Expect.equal (Ok "|>")
-            , test "Pipe backward operator" <| \_ ->
-                run "<|" |> Expect.equal (Ok "<|")
+suites : Array Test.Suite
+suites =
+    [ Test.suite
+        { name = "Parse.Operator"
+        , setUpSuite = Test.noSuiteFixture
+        , tearDownSuite = Test.noTearDown
+        , setUp = Test.noFixture
+        , tearDown = Test.noTearDown
+        , tests =
+            [ group "Valid operators"
+                [ pure "Basic arithmetic operators" <| \_ ->
+                    run "+" |> Expect.equal (Ok "+")
+                , pure "Compound operators" <| \_ ->
+                    run "+=" |> Expect.equal (Ok "+=")
+                , pure "Comparison operators" <| \_ ->
+                    run "<=" |> Expect.equal (Ok "<=")
+                , pure "Equality operators" <| \_ ->
+                    run "!=" |> Expect.equal (Ok "!=")
+                , pure "Logical operators" <| \_ ->
+                    run "&&" |> Expect.equal (Ok "&&")
+                , pure "Bitwise operators" <| \_ ->
+                    run "<<" |> Expect.equal (Ok "<<")
+                , pure "Miscellaneous operators" <| \_ ->
+                    run "?" |> Expect.equal (Ok "?")
+                , pure "Complex operator" <| \_ ->
+                    run "<=>" |> Expect.equal (Ok "<=>")
+                , pure "Pipe forward operator" <| \_ ->
+                    run "|>" |> Expect.equal (Ok "|>")
+                , pure "Pipe backward operator" <| \_ ->
+                    run "<|" |> Expect.equal (Ok "<|")
+                ]
+            , group "Reserved operators (should fail)"
+                [ pure "Dot operator" <| \_ ->
+                    run "." |> expectErr PO.BadDot
+                , pure "Pipe operator" <| \_ ->
+                    run "|" |> expectErr PO.BadPipe
+                , pure "Arrow operator" <| \_ ->
+                    run "->" |> expectErr PO.BadArrow
+                , pure "Equals operator" <| \_ ->
+                    run "=" |> expectErr PO.BadEquals
+                , pure "HasType operator" <| \_ ->
+                    run ":" |> expectErr PO.BadHasType
+                ]
+            , group "Edge cases"
+                [ pure "Empty string" <| \_ ->
+                    run "" |> expectErr PO.BadOperatorCharacter
+                , pure "Invalid character" <| \_ ->
+                    run "@" |> expectErr PO.BadOperatorCharacter
+                , pure "Mixed valid and invalid" <| \_ ->
+                    run "@+" |> expectErr PO.BadOperatorCharacter
+                , pure "Single valid character" <| \_ ->
+                    run "*" |> Expect.equal (Ok "*")
+                ]
             ]
-        , describe "Reserved operators (should fail)"
-            [ test "Dot operator" <| \_ ->
-                run "." |> expectErr PO.BadDot
-            , test "Pipe operator" <| \_ ->
-                run "|" |> expectErr PO.BadPipe
-            , test "Arrow operator" <| \_ ->
-                run "->" |> expectErr PO.BadArrow
-            , test "Equals operator" <| \_ ->
-                run "=" |> expectErr PO.BadEquals
-            , test "HasType operator" <| \_ ->
-                run ":" |> expectErr PO.BadHasType
-            ]
-        , describe "Edge cases"
-            [ test "Empty string" <| \_ ->
-                run "" |> expectErr PO.BadOperatorCharacter
-            , test "Invalid character" <| \_ ->
-                run "@" |> expectErr PO.BadOperatorCharacter
-            , test "Mixed valid and invalid" <| \_ ->
-                run "@+" |> expectErr PO.BadOperatorCharacter
-            , test "Single valid character" <| \_ ->
-                run "*" |> Expect.equal (Ok "*")
-            ]
-        ]
+        }
+    ]
 
 
 run : String -> Result (Array (Run.DeadEnd PO.Error)) String

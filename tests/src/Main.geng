@@ -1,52 +1,55 @@
 module Main exposing (main)
 
+import Node
 import Task exposing (Task)
-import Test
-import Test.Runner.Node as TestRunner
-import Test.SemanticVersion
-import Test.SemanticVersionRange
 import Test.Compiler.Dependencies
-import Test.Compiler.PackageName
 import Test.Compiler.ModuleName
-import Test.Compiler.Platform
-import Test.String.EditDistance
+import Test.Compiler.PackageName
+import Test.Compiler.Parse.Classes
+import Test.Compiler.Parse.Declaration
+import Test.Compiler.Parse.Expression
+import Test.Compiler.Parse.Indentation
+import Test.Compiler.Parse.LongExpression
+import Test.Compiler.Parse.Module
 import Test.Compiler.Parse.Number
 import Test.Compiler.Parse.Operator
+import Test.Compiler.Parse.Pattern
 import Test.Compiler.Parse.Space
 import Test.Compiler.Parse.String
-import Test.Compiler.Parse.Variable
-import Test.Compiler.Parse.Pattern
-import Test.Compiler.Parse.Expression
-import Test.Compiler.Parse.LongExpression
 import Test.Compiler.Parse.Type
-import Test.Compiler.Parse.Declaration
-import Test.Compiler.Parse.Classes
-import Test.Compiler.Parse.Module
-import Test.Compiler.Parse.Indentation
+import Test.Compiler.Parse.Variable
+import Test.Compiler.Platform
+import Test.Runner.Node
+import Test.SemanticVersion
+import Test.SemanticVersionRange
+import Test.String.EditDistance
 
 
 main : Task Never {}
 main =
-    TestRunner.run <|
-        Test.describe "gren-lang/compiler-common tests"
-            [ Test.SemanticVersion.tests
-            , Test.SemanticVersionRange.tests
-            , Test.Compiler.Dependencies.tests
-            , Test.Compiler.PackageName.tests
-            , Test.Compiler.ModuleName.tests
-            , Test.Compiler.Platform.tests
-            , Test.String.EditDistance.tests
-            , Test.Compiler.Parse.Expression.tests
-            , Test.Compiler.Parse.LongExpression.tests
-            , Test.Compiler.Parse.Number.tests
-            , Test.Compiler.Parse.Operator.tests
-            , Test.Compiler.Parse.Space.tests
-            , Test.Compiler.Parse.String.tests
-            , Test.Compiler.Parse.Pattern.tests
-            , Test.Compiler.Parse.Variable.tests
-            , Test.Compiler.Parse.Type.tests
-            , Test.Compiler.Parse.Declaration.tests
-            , Test.Compiler.Parse.Classes.tests
-            , Test.Compiler.Parse.Module.tests
-            , Test.Compiler.Parse.Indentation.tests
-            ]
+    Node.getEnvironment
+        |> Task.andThen
+            (\env ->
+                Test.Runner.Node.run env
+                    (Test.SemanticVersion.suites
+                        ++ Test.SemanticVersionRange.suites
+                        ++ Test.Compiler.Dependencies.suites
+                        ++ Test.Compiler.PackageName.suites
+                        ++ Test.Compiler.ModuleName.suites
+                        ++ Test.Compiler.Platform.suites
+                        ++ Test.String.EditDistance.suites
+                        ++ Test.Compiler.Parse.Expression.suites
+                        ++ Test.Compiler.Parse.LongExpression.suites
+                        ++ Test.Compiler.Parse.Number.suites
+                        ++ Test.Compiler.Parse.Operator.suites
+                        ++ Test.Compiler.Parse.Space.suites
+                        ++ Test.Compiler.Parse.String.suites
+                        ++ Test.Compiler.Parse.Pattern.suites
+                        ++ Test.Compiler.Parse.Variable.suites
+                        ++ Test.Compiler.Parse.Type.suites
+                        ++ Test.Compiler.Parse.Declaration.suites
+                        ++ Test.Compiler.Parse.Classes.suites
+                        ++ Test.Compiler.Parse.Module.suites
+                        ++ Test.Compiler.Parse.Indentation.suites
+                    )
+            )
