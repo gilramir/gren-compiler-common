@@ -1017,6 +1017,7 @@ suites =
                             1
                         """
                         |> expectOk
+
                 -- The other half of a keyword boundary. `String.Parser`'s
                 -- `keyword` decides where a word ends with `Char.isAlphaNum`,
                 -- which is ASCII by contract, so every non-ASCII letter looked

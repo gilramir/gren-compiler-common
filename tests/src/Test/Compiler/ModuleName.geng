@@ -26,6 +26,7 @@ suites =
                         |> Maybe.map ModuleName.toString
                         |> Maybe.withDefault ""
                         |> Expect.equal "My.Nested.Module"
+
                 -- A module name is ASCII, since it is also a file name (geng-lang
                 -- D171). Upstream's 7e7211b takes these five; Geng refuses each.
                 , pure "no non-ASCII capital" <| \_ ->
