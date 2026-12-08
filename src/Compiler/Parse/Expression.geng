@@ -664,9 +664,28 @@ aligned column =
 -- FUNCTION
 
 
+{-| A lambda ends where its body does. The position after `function` is past
+the spaces it skips at the end, so a lambda followed by a `,` on the next row
+ended on that row, and the formatter read `[ \a -> y` ⏎ `, 1` ⏎ `]` as a list
+written on one row and joined it (geng-lang `m1a-fmt.md`). Stock Gren's parser
+ends that lambda at `y`. This one ended it on the `,`'s row from D366, which
+made a lambda a block rather than a term.
+-}
 lambdaParser : Parser Context Error AST.Expression
 lambdaParser =
-    Parser.succeed (\start expr end -> SourcePosition.at start end expr)
+    Parser.succeed
+        (\start expr fallback ->
+            let
+                end =
+                    when expr is
+                        AST.Lambda { body } ->
+                            body.end
+
+                        _ ->
+                            fallback
+            in
+            SourcePosition.at start end expr
+        )
         |> Parser.keep Parser.getPosition
         |> Parser.keep function
         |> Parser.keep Parser.getPosition

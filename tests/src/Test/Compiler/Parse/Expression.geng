@@ -1272,6 +1272,19 @@ suites =
                                         (AST.Var { name = "a", varType = AST.LowVar })
                                 }
                             )
+                , pure "a lambda ends where its body does, not on the next row" <| \_ ->
+                    -- Ended past the spaces after `y`, on the `,`'s row, the
+                    -- formatter read the list as written on one row.
+                    when Run.run PE.parser Context.empty "[ \\a -> y\n, 1\n]" is
+                        Ok { value = AST.ArrayLiteral items } ->
+                            Expect.equal
+                                [ { start = { row = 1, col = 3 }, end = { row = 1, col = 10 } }
+                                , { start = { row = 2, col = 3 }, end = { row = 2, col = 4 } }
+                                ]
+                                (Array.map (\item -> { start = item.start, end = item.end }) items)
+
+                        other ->
+                            Expect.fail (inspect other)
                 ]
             , group "when-is"
                 [ pure "simple test" <| \_ ->
@@ -1982,6 +1995,7 @@ suites =
                                             , typeSignature =
                                                 Just
                                                     { constraints = []
+                                                    , contextClose = Nothing
                                                     , type_ =
                                                         SourcePosition.at
                                                             { row = 2, col = 14 }

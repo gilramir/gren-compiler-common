@@ -40,6 +40,21 @@ suites =
                 , pure "redundant parentheses around one constraint are not recorded" <| \_ ->
                     expectContext [ { class = "Eq", var = "a" } ] "(Eq a) => a -> Bool"
                 ]
+            , group "Where the context's ) is"
+                -- One column past the `)`, as a Located's end is: the formatter
+                -- tells a comment written inside the list from one written
+                -- after it by this.
+                [ pure "on one row" <| \_ ->
+                    expectClose (Just { row = 1, col = 14 }) "(Eq a, Ord b) => a -> b -> Bool"
+                , pure "after a comment, on a row of its own" <| \_ ->
+                    expectClose (Just { row = 4, col = 2 }) "( Eq a\n, Ord b {- one\n  two -}\n) => a -> b -> Bool"
+                , pure "around one constraint" <| \_ ->
+                    expectClose (Just { row = 1, col = 7 }) "(Eq a) => a -> Bool"
+                , pure "none without parentheses" <| \_ ->
+                    expectClose Nothing "Eq a => a -> Bool"
+                , pure "none without a context" <| \_ ->
+                    expectClose Nothing "(a -> b) -> a -> b"
+                ]
             , group "Things that are not contexts"
                 [ pure "a type that happens to look like a constraint" <| \_ ->
                     expectContext [] "Eq a"
@@ -421,6 +436,16 @@ expectContext expected source =
 
         Ok ann ->
             Expect.equal expected (Array.map flatten ann.constraints)
+
+
+expectClose : Maybe { row : Int, col : Int } -> String -> Expectation
+expectClose expected source =
+    when Run.run PT.annotation Context.empty source is
+        Err err ->
+            Expect.fail (inspect err)
+
+        Ok ann ->
+            Expect.equal expected ann.contextClose
 
 
 flatten : AST.Constraint -> { class : String, var : String }

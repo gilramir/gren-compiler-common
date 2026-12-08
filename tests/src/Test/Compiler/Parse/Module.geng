@@ -453,6 +453,7 @@ suites =
                                     , signature =
                                         Just
                                             { constraints = []
+                                            , contextClose = Nothing
                                             , start = { row = 3, col = 1 }
                                             , type_ =
                                                 SourcePosition.at
@@ -641,6 +642,7 @@ suites =
                                     , signature =
                                         Just
                                             { constraints = []
+                                            , contextClose = Nothing
                                             , start = { row = 3, col = 1 }
                                             , type_ =
                                                 SourcePosition.at
@@ -748,6 +750,7 @@ suites =
                                     , signature =
                                         Just
                                             { constraints = []
+                                            , contextClose = Nothing
                                             , start = { row = 10, col = 1 }
                                             , type_ =
                                                 SourcePosition.at
@@ -868,6 +871,7 @@ suites =
                                     , signature =
                                         Just
                                             { constraints = []
+                                            , contextClose = Nothing
                                             , start = { row = 8, col = 1 }
                                             , type_ =
                                                 SourcePosition.at

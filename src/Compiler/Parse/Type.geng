@@ -81,27 +81,39 @@ over a handful of tokens.
 -}
 annotation : Parser Context Error AST.Annotation
 annotation =
-    Parser.succeed (\constraints tipe -> { constraints = constraints, type_ = tipe })
+    Parser.succeed
+        (\ctx tipe ->
+            { constraints = ctx.constraints
+            , contextClose = ctx.close
+            , type_ = tipe
+            }
+        )
         |> Parser.keep
             (Parser.oneOf
                 [ Parser.backtrackable context
-                , Parser.succeed []
+                , Parser.succeed { constraints = [], close = Nothing }
                 ]
             )
         |> Parser.keep expression
 
 
-context : Parser Context Error (Array AST.Constraint)
+{-| The constraints, and where a parenthesized list's `)` ends: one column past
+it, as a `Located`'s end is. The formatter needs the `)` to tell a comment
+written before it from one written after it, which nothing else in the
+annotation records.
+-}
+context : Parser Context Error { constraints : Array AST.Constraint, close : Maybe SourcePosition.Position }
 context =
     Parser.succeed identity
         |> Parser.keep
             (Parser.oneOf
-                [ Parser.succeed identity
+                [ Parser.succeed (\constraints close -> { constraints = constraints, close = Just close })
                     |> Parser.skip (Parser.chompChar '(' (ExpectedChar '('))
                     |> Parser.skip spaceParser
                     |> Parser.keep (Parser.loop [] constraintLoopParser)
+                    |> Parser.keep Parser.getPosition
                 , constraint
-                    |> Parser.map (\one -> [ one ])
+                    |> Parser.map (\one -> { constraints = [ one ], close = Nothing })
                 ]
             )
         |> Parser.skip spaceParser

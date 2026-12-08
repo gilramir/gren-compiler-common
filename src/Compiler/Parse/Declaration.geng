@@ -334,6 +334,7 @@ valueParser attributes start =
                             (\t ->
                                 { start = start
                                 , constraints = t.constraints
+                                , contextClose = t.contextClose
                                 , type_ = t.type_
                                 }
                             )
@@ -756,6 +757,7 @@ instanceParser =
         (\head methods ->
             Instance
                 { constraints = head.constraints
+                , contextClose = head.contextClose
                 , head = head.type_
                 , methods = methods
                 }

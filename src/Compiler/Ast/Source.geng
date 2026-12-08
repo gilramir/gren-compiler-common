@@ -285,6 +285,9 @@ to say "unqualified": there is no empty context to confuse it with, because
 -}
 type alias Annotation =
     { constraints : Array Constraint
+    -- One column past a parenthesized context's `)`; Nothing for one
+    -- unparenthesized constraint or none.
+    , contextClose : Maybe SourcePosition.Position
     , type_ : Type
     }
 
@@ -354,6 +357,7 @@ type alias Value =
     , signature : Maybe
         { start : SourcePosition.Position
         , constraints : Array Constraint
+        , contextClose : Maybe SourcePosition.Position
         , type_ : SourcePosition.Located Type_
         }
     , args : Array Pattern
@@ -391,6 +395,7 @@ type.
 -}
 type alias Instance =
     { constraints : Array Constraint
+    , contextClose : Maybe SourcePosition.Position
     , head : Type
     , methods : Array (SourcePosition.Located DefineRecord)
     }
