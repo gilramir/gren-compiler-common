@@ -727,19 +727,46 @@ its definitions.
 classMethodParser : Parser Context Error (SourcePosition.Located AST.ClassMethod)
 classMethodParser =
     Parser.succeed
-        (\name signature ->
+        (\doc name signature ->
             SourcePosition.at
                 name.start
                 signature.type_.end
-                { name = name
+                { doc = doc
+                , name = name
                 , signature = signature
                 }
         )
+        |> Parser.keep classMethodDocParser
         |> Parser.keep (SourcePosition.parser lowerCaseVariable)
         |> Parser.skip spaceParser
         |> Parser.skip (Parser.chompChar ':' (ExpectedChar ':'))
         |> Parser.skip spaceParser
         |> Parser.keep (Parser.mapError TypeError Type.annotation)
+
+
+{-| A method's own doc comment, on the rows above its name and at its column
+(geng-lang `geng-doc.md` Dnene128). The name must start at the doc's column,
+as the Haskell front end's `Space.checkAligned` asks, so a declaration in
+column 1 after a stray doc never becomes a method.
+-}
+classMethodDocParser : Parser Context Error (Maybe (SourcePosition.Located String))
+classMethodDocParser =
+    Parser.getCol
+        |> Parser.andThen
+            (\docCol ->
+                docParser ExpectedKeyword
+                    |> Parser.andThen
+                        (\doc ->
+                            when doc is
+                                Just _ ->
+                                    Parser.succeed doc
+                                        |> Parser.skip spaceParser
+                                        |> Parser.skip (atColumn docCol)
+
+                                Nothing ->
+                                    Parser.succeed Nothing
+                        )
+            )
 
 
 -- INSTANCES

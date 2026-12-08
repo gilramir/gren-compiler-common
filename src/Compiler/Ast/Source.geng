@@ -379,7 +379,8 @@ type alias Class =
 
 {-| -}
 type alias ClassMethod =
-    { name : SourcePosition.Located String
+    { doc : Maybe (SourcePosition.Located String)
+    , name : SourcePosition.Located String
     , signature : Annotation
     }
 

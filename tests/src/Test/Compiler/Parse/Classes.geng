@@ -12,6 +12,7 @@ those legible next to each other. The Haskell frontend's `ConstraintSpec`,
 import Compiler.Ast.Source as AST
 import Compiler.Parse.Context as Context
 import Compiler.Parse.Declaration as PD
+import Compiler.Parse.Module as PM
 import Compiler.Parse.Type as PT
 import Expect exposing (Expectation)
 import String.Parser.Advanced as Parser
@@ -124,6 +125,44 @@ suites =
                         """
                         class Sortable a where
                             sortBy : Ord b => (a -> b) -> a -> a
+                        """
+                ]
+            , group "A method's doc comment (geng-lang geng-doc.md Dnene128)"
+                [ pure "on the first method, a later one, and not the one between" <| \_ ->
+                    expectMethodDocs
+                        [ Just " Equal. ", Nothing, Just " Over two\n    rows.\n    " ]
+                        """
+                        class Eq a where
+                            {-| Equal. -}
+                            eq : a -> a -> Bool
+                            ne : a -> a -> Bool
+                            {-| Over two
+                            rows.
+                            -}
+                            same : a -> a -> Bool
+                        """
+                , pure "a doc in column 1 after the class is the next declaration's" <| \_ ->
+                    expectDecl
+                        (AClass { name = "Eq", var = "a", methods = [ "eq" ] })
+                        """
+                        class Eq a where
+                            eq : a -> a -> Bool
+                        {-| Not a method's. -}
+                        x : Int
+                        """
+                , pure "a method's doc whose name is in column 1 is refused" <| \_ ->
+                    expectModuleRefused
+                        """
+                        class Eq a where
+                            eq : a -> a -> Bool
+                            {-| Stray. -}
+                        x : Int
+                        """
+                , pure "a doc beside the method's name is refused" <| \_ ->
+                    expectModuleRefused
+                        """
+                        class Eq a where
+                            {-| Beside. -} eq : a -> a -> Bool
                         """
                 ]
             , group "`class` and `instance` are still identifiers"
@@ -381,6 +420,33 @@ expectDecl expected source =
 
         Ok decl ->
             Expect.equal expected (summarize decl.value)
+
+
+expectMethodDocs : Array (Maybe String) -> String -> Expectation
+expectMethodDocs expected source =
+    when Run.run PD.parser Context.empty source is
+        Err err ->
+            Expect.fail (inspect err)
+
+        Ok decl ->
+            when decl.value is
+                PD.Class c ->
+                    Expect.equal expected (Array.map (\m -> Maybe.map .value m.value.doc) c.methods)
+
+                _ ->
+                    Expect.fail ("Expected a class, got " ++ inspect (summarize decl.value))
+
+
+{-| A whole module, since one declaration parsed alone stops where it can and
+leaves the rest unread. -}
+expectModuleRefused : String -> Expectation
+expectModuleRefused source =
+    when Run.run PM.parser Context.empty ("module M exposing (..)\n\n\n" ++ source) is
+        Err _ ->
+            Expect.pass
+
+        Ok _ ->
+            Expect.fail "Expected this module to be refused, but it parsed"
 
 
 expectRefused : String -> Expectation
