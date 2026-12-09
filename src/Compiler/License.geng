@@ -1,6 +1,8 @@
 module Compiler.License exposing
     ( License
     , bsd3
+    , unlicensed
+    , isPublishable
     , fromString
     , toString
     , toJson
@@ -9,9 +11,12 @@ module Compiler.License exposing
     )
 
 
-{-| A module for working with OSI approved licenses.
+{-| A module for working with OSI approved licenses, and `UNLICENSED`.
 
-@docs License, bsd3, fromString, toString, toJson, jsonDecoder, findMostSimilar
+`UNLICENSED` is what a package not meant to be published says (geng-lang
+`workspaces.md` §WK9, Dnene144).
+
+@docs License, bsd3, unlicensed, isPublishable, fromString, toString, toJson, jsonDecoder, findMostSimilar
 -}
 
 import Dict exposing (Dict)
@@ -20,7 +25,7 @@ import Json.Encode as Encode
 import String.EditDistance as EditDistance
 
 
-{-| An OSI approved license.
+{-| An OSI approved license, or `UNLICENSED`.
 -}
 type License
     = License String
@@ -31,6 +36,23 @@ type License
 bsd3 : License
 bsd3 =
     License "BSD-3-Clause"
+
+
+{-| `UNLICENSED`: a package that is not published, and so needs no license,
+says this rather than leave the key out, which would be refused. A build
+takes it; `geng package validate` refuses it, so it is never published.
+-}
+unlicensed : License
+unlicensed =
+    License "UNLICENSED"
+
+
+{-| Whether a version of a package with this license may be published: every
+license but `UNLICENSED`.
+-}
+isPublishable : License -> Bool
+isPublishable license =
+    toString license /= toString unlicensed
 
 
 {-| `String` representation for a [License](#License).
@@ -47,11 +69,12 @@ toJson license =
     Encode.string (toString license)
 
 
-{-| The [License](#License) an SPDX identifier names, if it is an OSI approved one.
+{-| The [License](#License) an SPDX identifier names, if it is an OSI approved one,
+or `UNLICENSED`.
 -}
 fromString : String -> Maybe License
 fromString givenCode =
-    if Dict.member givenCode osiApprovedSpdxLicenses then
+    if givenCode == "UNLICENSED" || Dict.member givenCode osiApprovedSpdxLicenses then
         Just (License givenCode)
 
     else
@@ -68,7 +91,7 @@ jsonDecoder =
 
 decodeHelper : String -> Decoder License
 decodeHelper givenCode =
-    if Dict.member givenCode osiApprovedSpdxLicenses then
+    if givenCode == "UNLICENSED" || Dict.member givenCode osiApprovedSpdxLicenses then
         Decode.succeed (License givenCode)
 
     else
