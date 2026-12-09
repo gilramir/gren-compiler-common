@@ -133,8 +133,12 @@ suites =
                 Run.run PT.parser Context.empty "160"
                     |> expectPattern
                         (AST.PInt { isHex = False, text = "160" })
-            , pure "a negative int is refused, as the Haskell parser refuses it (D86; m1b-int.md I20)" <| \_ ->
+            , pure "a negative int, as the Haskell parser reads it too (D86; Dnene139)" <| \_ ->
                 Run.run PT.parser Context.empty "(-10)"
+                    |> expectPattern
+                        (AST.PInt { isHex = False, text = "-10" })
+            , pure "a minus sign with a space after it is no pattern (Dnene139)" <| \_ ->
+                Run.run PT.parser Context.empty "(- 10)"
                     |> Expect.err
             , pure "ints (hex)" <| \_ ->
                 Run.run PT.parser Context.empty "0xAB"

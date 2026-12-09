@@ -189,6 +189,11 @@ argOrOperatorLoop : ArgOrOperatorState -> Parser Context Error (Parser.Step ArgO
 argOrOperatorLoop state =
     Parser.oneOf
         [ Parser.succeed identity
+            -- An operator is to the right of the enclosing indentation too,
+            -- as `chompExprEnd`'s `checkIndent` has it (D86). Without it a
+            -- branch that begins `-1 ->` (Dnene139) was read as the previous
+            -- branch's body going on with a subtraction.
+            |> Parser.skip checkIndent
             |> Parser.keep (SourcePosition.parser operatorParser)
             |> Parser.skip spaceParser
             |> Parser.andThen

@@ -228,14 +228,15 @@ topLevelParser : Parser Context Error AST.Pattern
 topLevelParser =
     withAlias
     (Parser.oneOf
-        -- `zeroOrHigher` and not `parser`, because **a pattern cannot match a
-        -- negative number**: the Haskell parser refuses one outright ("It is
-        -- not possible to pattern match on negative numbers at this time") and
-        -- D86 says both parsers accept the same sources. This one used to
-        -- accept `-42 ->` and hand back an `AST.PInt` whose text carried the
-        -- sign, so `geng fmt` would format a file `geng make` will not compile
-        -- (`geng-lang/docs/m1b-int.md` §I20).
+        -- A pattern matches a negative number (`-1 ->`), its minus sign
+        -- right before the digits, as the Haskell parser now reads one too
+        -- (D86: both accept the same sources). Gren refused one, and so did
+        -- Geng until Dnene139 (ohnotype's wishlist item 5;
+        -- `geng-lang/docs/m1b-int.md` §I20). The signed reading is
+        -- backtrackable: a lambda's arguments try for another pattern at
+        -- `->`, and its `-` must not commit them to a number.
         [ SourcePosition.parser (numberBy Number.zeroOrHigher)
+        , SourcePosition.parser (Parser.backtrackable (numberBy Number.parser))
         , Parser.succeed (\var arg -> { ctor = var, arg = arg })
             |> Parser.keep (SourcePosition.parser (Parser.mapError VariableError Variable.foreignUpper))
             |> Parser.skip spaceParser
@@ -311,6 +312,9 @@ term =
                                         }
                         )
                 , numberBy Number.zeroOrHigher
+                  -- a negative number, as in `Just -1` (Dnene139): what the
+                  -- Haskell parser's `termHelp` reads too
+                , Parser.backtrackable (numberBy Number.parser)
                 , String.string
                     |> Parser.mapError StringError
                     |> Parser.mapChompedString (\text value -> AST.PStr { value = value, text = text })
