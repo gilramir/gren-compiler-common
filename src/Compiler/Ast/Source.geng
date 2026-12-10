@@ -36,7 +36,7 @@ module Compiler.Ast.Source exposing
     , WhenBranch
     )
 
-{-| The Abstract Syntax Tree (AST) of Gren.
+{-| The Abstract Syntax Tree (AST) of Geng.
 
 @docs Expression, Expression_, VarType, IfBranch, WhenBranch, RecordField, Def, DefineRecord, Pattern, Pattern_, PRecordField, Type, Type_, TRecordField, Refinement, Annotation, Constraint, Alias, Union, UnionVariant, Value, Class, ClassMethod, Instance, Prim, Extern, ExternImpl, Module, ModuleDeclaration, Exposing, Exposed, Privacy, Import, Infix, BinopAssociativity
 

@@ -7,7 +7,7 @@ module Compiler.Parse.Declaration exposing
     , parser
     )
 
-{-| This module provides parsers for Gren declarations (values, types, etc.).
+{-| This module provides parsers for Geng declarations (values, types, etc.).
 
 @docs Declaration, DeclarationValue, parser, docParser, Error, errorToString
 -}
@@ -464,7 +464,7 @@ attributeArgsParser argsParser =
 {-| The primitive's name, as a string literal, and then the closing paren that
 `deriveLoopParser` consumes for the other attribute.
 
-A string rather than a bare word because `i32_add` is not an identifier -- Gren
+A string rather than a bare word because `i32_add` is not an identifier -- Geng
 names have no underscores -- and inventing a second lexical class for the inside
 of one attribute would be worse than quoting it.
 -}

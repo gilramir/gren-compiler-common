@@ -6,7 +6,7 @@ module Compiler.Parse.Module exposing
     , parser
     )
 
-{-| This will let you parse entire modules of Gren code.
+{-| This will let you parse entire modules of Geng code.
 
 @docs parser, headerParser, Error, errorToString, errorsToString
 -}
@@ -24,7 +24,7 @@ import Compiler.SourcePosition as SourcePosition
 import String.Parser.Advanced as Parser exposing (Parser)
 
 
-{-| The kind of errors that can happen while parsing Gren modules.
+{-| The kind of errors that can happen while parsing Geng modules.
 -}
 type Error
     = ExpectedKeyword String
@@ -107,7 +107,7 @@ headerParser =
         |> Parser.keep parseExposingStatement
 
 
-{-| Use this to parse an entire module (file) of Gren code.
+{-| Use this to parse an entire module (file) of Geng code.
 
     String.Parser.run parser Compiler.Parse.Context.empty source
 -}

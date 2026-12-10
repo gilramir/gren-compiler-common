@@ -9,7 +9,7 @@ module Compiler.Parse.Number exposing
     )
 
 
-{-| This module provides parsers for Gren numeric literals.
+{-| This module provides parsers for Geng numeric literals.
 
 @docs parser, Outcome, Error, errorToString
 
@@ -29,7 +29,7 @@ import Compiler.Parse.Context exposing (Context)
 number**, and `Hex` the same. A host `Int` is a double here, so accumulating
 digits into one is wrong above `2^53` -- and wrong *silently*, which is how
 `geng fmt` came to rewrite `9223372036854775807` as `9223372036854778000`
-(`docs/m1a-fmt.md` §F12, `docs/m1b-int.md` §I14.5 and §I16). D2 gives Gren
+(`docs/m1a-fmt.md` §F12, `docs/m1b-int.md` §I14.5 and §I16). D2 gives Geng
 integers this parser cannot hold in any one type: no single type covers both
 `Int64.minValue` and `UInt64.maxValue`. So the parser says what was *written*
 and the frontend that knows the literal's type decides what number it is, which

@@ -11,7 +11,7 @@ module Compiler.SourcePosition exposing
 {-| Functions for working with `SourcePosition`s. These point to a specific
 line and column in a file.
 
-The Gren AST has a lot of these in order to generate descriptive error
+The Geng AST has a lot of these in order to generate descriptive error
 messages and to enable source mapping.
 
 @docs Position, emptyPos, Region, Located, at, parser

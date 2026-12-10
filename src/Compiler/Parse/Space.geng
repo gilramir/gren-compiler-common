@@ -12,7 +12,7 @@ module Compiler.Parse.Space exposing
     )
 
 
-{-| This module provides parsers for whitespace and comments in Gren code.
+{-| This module provides parsers for whitespace and comments in Geng code.
 
 @docs parser, Error, errorToString
 

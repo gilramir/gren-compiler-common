@@ -6,7 +6,7 @@ module Compiler.Parse.String exposing
     )
 
 
-{-| This module provides parsers for Gren string and character literals.
+{-| This module provides parsers for Geng string and character literals.
 
 @docs char, string, Error, errorToString
 -}

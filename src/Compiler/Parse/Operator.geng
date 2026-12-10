@@ -5,7 +5,7 @@ module Compiler.Parse.Operator exposing
   )
 
 
-{-| This module provides parsers for Gren operators.
+{-| This module provides parsers for Geng operators.
 
 @docs parser, Error, errorToString
 -}

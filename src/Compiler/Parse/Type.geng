@@ -7,7 +7,7 @@ module Compiler.Parse.Type exposing
     )
 
 
-{-| This module provides parsers for Gren type expressions.
+{-| This module provides parsers for Geng type expressions.
 
 @docs expression, term, annotation, Error, errorToString
 -}

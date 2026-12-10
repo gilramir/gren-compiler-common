@@ -7,7 +7,7 @@ module Compiler.ModuleName exposing
     )
 
 
-{-| A module for working with Gren module names.
+{-| A module for working with Geng module names.
 
 @docs ModuleName
 

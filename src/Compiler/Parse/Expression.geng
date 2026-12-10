@@ -7,7 +7,7 @@ module Compiler.Parse.Expression exposing
     )
 
 
-{-| This module provides parsers for Gren expressions.
+{-| This module provides parsers for Geng expressions.
 
 @docs parser, Error, errorToString, letDefNamedParser, defArgsAndBodyParser
 -}

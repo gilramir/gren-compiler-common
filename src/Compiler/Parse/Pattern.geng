@@ -7,7 +7,7 @@ module Compiler.Parse.Pattern exposing
     )
 
 
-{-| This module provides parsers for Gren patterns.
+{-| This module provides parsers for Geng patterns.
 
 @docs parser, parserNoAlias, topLevelParser, Error, errorToString
 -}

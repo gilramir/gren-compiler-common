@@ -7,7 +7,7 @@ module Compiler.Parse.Context exposing
 
 
 {-| This module defines the data which can be inferred
-from a Gren source file during parsing, but which won't end up
+from a Geng source file during parsing, but which won't end up
 in the resulting AST. This includes the current indentation
 level while parsing, and the comments picked up along the way.
 
@@ -22,7 +22,7 @@ import Dict exposing (Dict)
 import Compiler.SourcePosition as SourcePosition
 
 
-{-| The "hidden" state of a parser when parsing Gren code.
+{-| The "hidden" state of a parser when parsing Geng code.
 
 * `indent` - the current indentation level
 * `lineStart` - the first non-whitespace character on the current line
