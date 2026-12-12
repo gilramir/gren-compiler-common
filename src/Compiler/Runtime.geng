@@ -14,7 +14,7 @@ module Compiler.Runtime exposing
     )
 
 
-{-| The runtime axis, D24's hierarchy.
+{-| The runtimes a package can declare, from the most general to the most particular.
 
     any ─┬─ browser
          ├─ node
